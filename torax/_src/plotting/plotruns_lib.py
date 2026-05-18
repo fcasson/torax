@@ -29,8 +29,13 @@ import dataclasses
 import enum
 import inspect
 import itertools
+import logging
 from os import path
+import platform
 import re
+import shutil
+import subprocess
+import tempfile
 from typing import Any, Final, Iterable, Mapping, Sequence
 
 import immutabledict
@@ -82,6 +87,47 @@ _OPTIONAL_PROFILE_ATTRS: Final[Mapping[str, _GridType]] = (
         's_pellet': _GridType.CELL,
     })
 )
+
+
+def _is_wsl() -> bool:
+  release = platform.release().lower()
+  return 'microsoft' in release or 'wsl' in release
+
+
+def _open_plot_in_windows(fig: go.Figure) -> bool:
+  """Open a Plotly figure via Windows when running under WSL."""
+  if not _is_wsl():
+    return False
+
+  cmd_exe = shutil.which('cmd.exe')
+  wslpath = shutil.which('wslpath')
+  if not cmd_exe or not wslpath:
+    return False
+
+  with tempfile.NamedTemporaryFile(
+      mode='w', suffix='.html', prefix='torax_plot_', delete=False
+  ) as html_file:
+    fig.write_html(html_file.name)
+    html_path = html_file.name
+
+  windows_path = subprocess.check_output(
+      [wslpath, '-w', html_path], text=True
+  ).strip()
+  subprocess.run(
+      [cmd_exe, '/c', 'start', '', windows_path],
+      check=True,
+      stdout=subprocess.DEVNULL,
+      stderr=subprocess.DEVNULL,
+  )
+  logging.info('Opened plot in Windows browser via %s', windows_path)
+  return True
+
+
+def _show_figure(fig: go.Figure) -> None:
+  """Display a Plotly figure using the best available mechanism."""
+  if _open_plot_in_windows(fig):
+    return
+  fig.show()
 
 
 class PlotType(enum.Enum):
@@ -472,7 +518,7 @@ def plot_run_from_data_tree(
       plot_config, named_plot_data, title=fig_title
   )
   if interactive:
-    fig.show()
+    _show_figure(fig)
 
   return fig
 
