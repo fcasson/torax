@@ -14,6 +14,7 @@
 
 """run_loop for iterating over the simulation step function."""
 
+from collections.abc import Callable
 import time
 
 from absl import logging
@@ -33,6 +34,7 @@ def run_loop(
     log_timestep_info: bool = False,
     progress_bar: bool = True,
     max_steps: int | None = None,
+  state_observer: Callable[[sim_state.SimState], None] | None = None,
 ) -> tuple[
     list[sim_state.SimState],
     tuple[post_processing.PostProcessedOutputs, ...],
@@ -60,6 +62,8 @@ def run_loop(
     progress_bar: If True, displays a progress bar.
     max_steps: The maximum number of steps to take, if not provided, then
       the simulation will run until the maximum time is reached.
+    state_observer: Optional callback invoked once for the initial state and
+      once for each accepted simulation state.
 
   Returns:
     A tuple of:
@@ -96,6 +100,9 @@ def run_loop(
   current_state = initial_state
   state_history = [current_state]
   post_processing_history = [initial_post_processed_outputs]
+
+  if state_observer is not None:
+    state_observer(current_state)
 
   # Set the sim_error to NO_ERROR. If we encounter an error, we will set it to
   # the appropriate error code.
@@ -139,6 +146,8 @@ def run_loop(
       else:
         state_history.append(current_state)
         post_processing_history.append(post_processed_outputs)
+        if state_observer is not None:
+          state_observer(current_state)
         # Calculate progress ratio and update pbar.n
         progress_ratio = (
             float(current_state.t) - numerics.t_initial

@@ -24,6 +24,8 @@ new_sim_outputs = torax.run_simulation(torax_config)
 ```
 """
 
+from collections.abc import Callable
+
 from torax._src.config import build_runtime_params
 from torax._src.orchestration import initial_state as initial_state_lib
 from torax._src.orchestration import jit_run_loop
@@ -105,6 +107,7 @@ def run_simulation(
     log_timestep_info: bool = False,
     progress_bar: bool = True,
     max_steps: int | None = None,
+  state_observer: Callable[[sim_state.SimState], None] | None = None,
 ) -> tuple[xr.DataTree, output.StateHistory]:
   """Runs a TORAX simulation using the config and returns the outputs.
 
@@ -114,6 +117,8 @@ def run_simulation(
     progress_bar: Whether to show a progress bar.
     max_steps: The maximum number of steps to take, if not provided, then the
       simulation will run until the maximum time is reached.
+    state_observer: Optional callback invoked once for the initial state and
+      once for each accepted simulation state.
 
   Returns:
     A tuple of the simulation outputs in the form of a DataTree and the state
@@ -135,6 +140,7 @@ def run_simulation(
       log_timestep_info=log_timestep_info,
       progress_bar=progress_bar,
       max_steps=max_steps,
+      state_observer=state_observer,
   )
 
   state_history = output.StateHistory(
