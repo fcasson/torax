@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import dataclasses
 from unittest import mock
 
 from absl.testing import absltest
@@ -78,6 +79,32 @@ class ScalingLawsTest(parameterized.TestCase):
         fast_ions=mock.ANY,
     )
     return geo, core_profiles
+
+  def test_calculate_P_LH_uses_current_magnitude(self):
+    geo, core_profiles = self._get_test_geo_and_profiles()
+    negative_current_profiles = dataclasses.replace(
+        core_profiles,
+        Ip_profile_face=-core_profiles.Ip_profile_face,
+    )
+
+    positive_P_LH, positive_aux = scaling_laws.calculate_P_LH(
+        geo, core_profiles, scaling_laws.PLHScalingLaw.MARTIN
+    )
+    negative_P_LH, negative_aux = scaling_laws.calculate_P_LH(
+        geo, negative_current_profiles, scaling_laws.PLHScalingLaw.MARTIN
+    )
+
+    np.testing.assert_allclose(negative_P_LH, positive_P_LH, rtol=1e-6)
+    np.testing.assert_allclose(
+        negative_aux.P_LH_min,
+        positive_aux.P_LH_min,
+        rtol=1e-6,
+    )
+    np.testing.assert_allclose(
+        negative_aux.line_average_n_e_at_P_LH_min,
+        positive_aux.line_average_n_e_at_P_LH_min,
+        rtol=1e-6,
+    )
 
   @parameterized.named_parameters(
       dict(
@@ -276,6 +303,29 @@ class ScalingLawsTest(parameterized.TestCase):
     np.testing.assert_allclose(H98, expected_H98, rtol=1e-6)
     np.testing.assert_allclose(H97L, expected_H97L, rtol=1e-6)
     np.testing.assert_allclose(H20, expected_H20, rtol=1e-6)
+
+    def test_calculate_scaling_law_confinement_time_uses_current_magnitude(self):
+        geo, core_profiles = self._get_test_geo_and_profiles()
+        negative_current_profiles = dataclasses.replace(
+                core_profiles,
+                Ip_profile_face=-core_profiles.Ip_profile_face,
+        )
+        P_loss = jnp.array(50e6)
+
+        for scaling_law in ['H89P', 'H98', 'H97L', 'H20']:
+            positive = scaling_laws.calculate_scaling_law_confinement_time(
+                    geo,
+                    core_profiles,
+                    P_loss,
+                    scaling_law,
+            )
+            negative = scaling_laws.calculate_scaling_law_confinement_time(
+                    geo,
+                    negative_current_profiles,
+                    P_loss,
+                    scaling_law,
+            )
+            np.testing.assert_allclose(negative, positive, rtol=1e-6)
 
 
 if __name__ == '__main__':

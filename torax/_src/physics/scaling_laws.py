@@ -127,7 +127,7 @@ def _calculate_line_average_n_e_at_P_LH_min(
     core_profiles: state.CoreProfiles,
 ) -> jax.Array:
   """Calculates the density at P_LH_min from equation 3 in Ryter 2014."""
-  Ip_total = core_profiles.Ip_profile_face[..., -1]
+  Ip_total = jnp.abs(core_profiles.Ip_profile_face[..., -1])
   return (
       0.7
       * (Ip_total / 1e6) ** 0.34
@@ -302,7 +302,7 @@ def calculate_scaling_law_confinement_time(
   # need to avoid NaNs.
   P_loss = jnp.maximum(P_loss, 1.0)
 
-  scaled_Ip = core_profiles.Ip_profile_face[-1] / 1e6  # convert to MA
+  scaled_Ip = jnp.abs(core_profiles.Ip_profile_face[-1]) / 1e6  # convert to MA
   scaled_Ploss = P_loss / 1e6  # convert to MW
   B = geo.B_0
   line_avg_n_e = (  # convert to 10^19 m^-3
