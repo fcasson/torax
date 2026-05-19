@@ -129,6 +129,24 @@ class RunSimulationTest(sim_test_case.SimTestCase):
         state_history.sim_error, state.SimError.DID_NOT_REACH_T_FINAL
     )
 
+  def test_state_observer_receives_initial_and_accepted_states(self):
+    torax_config = self._get_torax_config('test_implicit.py')
+
+    observed_times = []
+
+    def observer(sim_state):
+      observed_times.append(float(sim_state.t))
+
+    _, state_history = run_simulation.run_simulation(
+        torax_config,
+        max_steps=2,
+        state_observer=observer,
+    )
+
+    self.assertLen(observed_times, len(state_history.times))
+    self.assertEqual(observed_times[0], float(state_history.times[0]))
+    np.testing.assert_allclose(observed_times, state_history.times)
+
 
 if __name__ == '__main__':
   absltest.main()

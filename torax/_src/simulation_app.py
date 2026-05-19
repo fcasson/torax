@@ -54,13 +54,13 @@ from collections.abc import Sequence
 import datetime
 import enum
 import os
-import shutil
 import sys
 from typing import Callable, Final
 
 from absl import logging
 import jax
 import numpy as np
+from torax._src.plotting import live_progress_plot
 from torax._src import state
 from torax._src.orchestration import run_simulation
 from torax._src.torax_pydantic import model_config
@@ -103,7 +103,8 @@ def _write_simulation_output_to_dir(
     output_dir: str, data_tree: xr.DataTree
 ) -> str:
   """Writes the state history and some geometry information to a NetCDF file."""
-  filename = f'{_STATE_HISTORY_FILENAME}_{datetime.datetime.now().strftime("%Y%m%d_%H%M%S")}.nc'  # pylint: disable=g-inconsistent-quotes
+  timestamp = datetime.datetime.now().strftime('%Y%m%d_%H%M%S')
+  filename = f'{_STATE_HISTORY_FILENAME}_{timestamp}.nc'
   output_file = os.path.join(output_dir, filename)
   return write_output_to_file(output_file, data_tree)
 
@@ -142,8 +143,37 @@ def log_simulation_output_to_stdout(
 
 
 def can_plot() -> bool:
-  # TODO(b/335596567): Find way to detect displays that works on all OS's.
+  if sys.platform.startswith('linux'):
+    return bool(
+        os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')
+    )
   return True
+
+
+def _maybe_make_progress_plotter(
+    plot_sim_progress: bool,
+) -> live_progress_plot.SimulationProgressPlotter | None:
+  if not plot_sim_progress:
+    return None
+  if not can_plot():
+    log_to_stdout(
+        'Live plotting requested but no display was detected. Continuing '
+        'without plots.',
+        color=AnsiColors.YELLOW,
+    )
+    return None
+  try:
+    import matplotlib
+    matplotlib.use('TkAgg')
+    import matplotlib.pyplot as plt
+    return live_progress_plot.SimulationProgressPlotter(plt=plt)
+  except Exception as exc:  # pylint: disable=broad-except
+    log_to_stdout(
+        'Live plotting requested but no interactive matplotlib backend is '
+        f'available: {exc}. Continuing without plots.',
+        color=AnsiColors.YELLOW,
+    )
+    return None
 
 
 def main(
@@ -181,12 +211,14 @@ def main(
   """
 
   torax_config = get_config()
+  progress_plotter = _maybe_make_progress_plotter(plot_sim_progress)
 
   log_to_stdout('Starting simulation.', color=AnsiColors.GREEN)
   data_tree, state_history = run_simulation.run_simulation(
       torax_config,
       log_sim_progress,
       progress_bar=log_sim_progress_bar,
+      state_observer=progress_plotter,
   )
 
   # Check if simulation encountered an error
@@ -198,9 +230,6 @@ def main(
   else:
     log_to_stdout('Finished running simulation.', color=AnsiColors.GREEN)
 
-  if plot_sim_progress:
-    raise NotImplementedError('Plotting progress is temporarily disabled.')
-
   output_dir = output_dir if output_dir else _DEFAULT_OUTPUT_DIR
   output_file = _write_simulation_output_to_dir(output_dir, data_tree)
 
@@ -209,5 +238,8 @@ def main(
         state_history.core_profiles,
         data_tree.time.values,
     )
+
+  if progress_plotter is not None:
+    progress_plotter.block_until_closed()
 
   return output_file
