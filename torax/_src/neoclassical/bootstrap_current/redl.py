@@ -44,6 +44,14 @@ from torax._src.torax_pydantic import torax_pydantic
 class RedlModel(bootstrap_current_base.BootstrapCurrentModel):
   """Redl model for bootstrap current."""
 
+  def __init__(
+      self,
+      sauter_ftrap_c1: array_typing.FloatScalar = (
+          formulas.DEFAULT_SAUTER_FTRAP_C1
+      ),
+  ):
+    self.sauter_ftrap_c1 = sauter_ftrap_c1
+
   def calculate_bootstrap_current(
       self,
       runtime_params: runtime_params_lib.RuntimeParams,
@@ -57,6 +65,7 @@ class RedlModel(bootstrap_current_base.BootstrapCurrentModel):
     )
     return _calculate_bootstrap_current(
         bootstrap_multiplier=bootstrap_params.bootstrap_multiplier,
+        sauter_ftrap_c1=self.sauter_ftrap_c1,
         Z_eff_face=core_profiles.Z_eff_face,
         Z_i_face=core_profiles.Z_i_face,
         n_e=core_profiles.n_e,
@@ -71,10 +80,13 @@ class RedlModel(bootstrap_current_base.BootstrapCurrentModel):
     )
 
   def __eq__(self, other) -> bool:
-    return isinstance(other, self.__class__)
+    return (
+        isinstance(other, RedlModel)
+        and self.sauter_ftrap_c1 == other.sauter_ftrap_c1
+    )
 
   def __hash__(self) -> int:
-    return hash(self.__class__)
+    return hash((self.__class__, self.sauter_ftrap_c1))
 
 
 class RedlModelConfig(bootstrap_current_base.BootstrapCurrentModelConfig):
@@ -89,14 +101,19 @@ class RedlModelConfig(bootstrap_current_base.BootstrapCurrentModelConfig):
         bootstrap_multiplier=self.bootstrap_multiplier
     )
 
-  def build_model(self) -> RedlModel:
-    return RedlModel()
+  def build_model(
+      self,
+      *,
+      sauter_ftrap_c1: array_typing.FloatScalar,
+  ) -> RedlModel:
+    return RedlModel(sauter_ftrap_c1=sauter_ftrap_c1)
 
 
 @jax.jit
 def _calculate_bootstrap_current(
     *,
     bootstrap_multiplier: float,
+    sauter_ftrap_c1: array_typing.FloatScalar,
     Z_eff_face: array_typing.FloatVectorFace,
     Z_i_face: array_typing.FloatVectorFace,
     n_e: cell_variable.CellVariable,
@@ -117,7 +134,7 @@ def _calculate_bootstrap_current(
   # collisionality and for multi-species plasmas.
 
   # Effective trapped particle fraction
-  f_trap = formulas.calculate_f_trap(geo)
+  f_trap = formulas.calculate_f_trap(geo, sauter_ftrap_c1=sauter_ftrap_c1)
 
   # Collision frequencies
   log_lambda_ei = collisions.calculate_log_lambda_ei(

@@ -13,6 +13,7 @@
 # limitations under the License.
 
 """Base class for conductivity models."""
+
 import abc
 import dataclasses
 
@@ -48,5 +49,9 @@ class ConductivityModelConfig(torax_pydantic.BaseModelFrozen, abc.ABC):
   """Base class for conductivity model configs."""
 
   @abc.abstractmethod
-  def build_model(self) -> ConductivityModel:
+  def build_model(
+      self,
+      *,
+      sauter_ftrap_c1: array_typing.FloatScalar,
+  ) -> ConductivityModel:
     """Builds conductivity model."""

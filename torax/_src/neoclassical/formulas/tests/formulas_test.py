@@ -1,3 +1,5 @@
+"""Tests for shared neoclassical formulas."""
+
 # Copyright 2024 DeepMind Technologies Limited
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -113,6 +115,17 @@ class FormulasTest(parameterized.TestCase):
     )
     result = formulas.calculate_f_trap(geo)
     expected = 0.45134158459680895
+    np.testing.assert_allclose(result, expected)
+
+  def test_calculate_f_trap_custom_sauter_ftrap_c1(self):
+    geo = mock.create_autospec(
+        geometry.Geometry,
+        instance=True,
+        delta_face=np.array(0.2),
+        epsilon_face=np.array(0.1),
+    )
+    result = formulas.calculate_f_trap(geo, sauter_ftrap_c1=0.4)
+    expected = 0.37321431400434635
     np.testing.assert_allclose(result, expected)
 
   def test_calculate_poloidal_velocity_values_are_correct(self):

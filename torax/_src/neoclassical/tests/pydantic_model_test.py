@@ -1,3 +1,5 @@
+"""Tests for neoclassical pydantic model wiring."""
+
 # Copyright 2024 DeepMind Technologies Limited
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -15,6 +17,8 @@ from absl.testing import absltest
 from absl.testing import parameterized
 import jax
 from torax._src.neoclassical import pydantic_model
+from torax._src.neoclassical.bootstrap_current import sauter as sauter_current
+from torax._src.neoclassical.conductivity import sauter as sauter_conductivity
 
 
 class PydanticModelTest(parameterized.TestCase):
@@ -59,6 +63,17 @@ class PydanticModelTest(parameterized.TestCase):
         {"transport": {"model_name": model_name}}
     )
     self.assertEqual(model.transport.model_name, model_name)
+
+  def test_sauter_ftrap_c1_builds_models(self):
+    model = pydantic_model.Neoclassical.from_dict({
+        "bootstrap_current": {"model_name": "sauter"},
+        "sauter_ftrap_C1": 0.4,
+    })
+    models = model.build_models()
+    self.assertIsInstance(models.bootstrap_current, sauter_current.SauterModel)
+    self.assertIsInstance(models.conductivity, sauter_conductivity.SauterModel)
+    self.assertEqual(models.bootstrap_current.sauter_ftrap_c1, 0.4)
+    self.assertEqual(models.conductivity.sauter_ftrap_c1, 0.4)
 
   @parameterized.product(
       bootstrap_current_model_name=["zeros", "sauter"],

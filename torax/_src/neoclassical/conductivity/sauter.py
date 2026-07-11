@@ -39,6 +39,14 @@ class RuntimeParams(conductivity_runtime_params.RuntimeParams):
 class SauterModel(base.ConductivityModel):
   """Sauter conductivity model."""
 
+  def __init__(
+      self,
+      sauter_ftrap_c1: array_typing.FloatScalar = (
+          formulas.DEFAULT_SAUTER_FTRAP_C1
+      ),
+  ):
+    self.sauter_ftrap_c1 = sauter_ftrap_c1
+
   def calculate_conductivity(
       self,
       geometry: geometry_lib.Geometry,
@@ -46,6 +54,7 @@ class SauterModel(base.ConductivityModel):
   ) -> base.Conductivity:
     """Calculates conductivity."""
     result = _calculate_conductivity(
+        sauter_ftrap_c1=self.sauter_ftrap_c1,
         Z_eff_face=core_profiles.Z_eff_face,
         n_e=core_profiles.n_e,
         T_e=core_profiles.T_e,
@@ -58,10 +67,13 @@ class SauterModel(base.ConductivityModel):
     )
 
   def __eq__(self, other) -> bool:
-    return isinstance(other, self.__class__)
+    return (
+        isinstance(other, SauterModel)
+        and self.sauter_ftrap_c1 == other.sauter_ftrap_c1
+    )
 
   def __hash__(self) -> int:
-    return hash(self.__class__)
+    return hash((self.__class__, self.sauter_ftrap_c1))
 
 
 class SauterModelConfig(base.ConductivityModelConfig):
@@ -72,13 +84,18 @@ class SauterModelConfig(base.ConductivityModelConfig):
   def build_runtime_params(self) -> RuntimeParams:
     return RuntimeParams()
 
-  def build_model(self) -> SauterModel:
-    return SauterModel()
+  def build_model(
+      self,
+      *,
+      sauter_ftrap_c1: array_typing.FloatScalar,
+  ) -> SauterModel:
+    return SauterModel(sauter_ftrap_c1=sauter_ftrap_c1)
 
 
 @jax.jit
 def _calculate_conductivity(
     *,
+    sauter_ftrap_c1: array_typing.FloatScalar,
     Z_eff_face: array_typing.FloatVectorFace,
     n_e: cell_variable.CellVariable,
     T_e: cell_variable.CellVariable,
@@ -91,7 +108,7 @@ def _calculate_conductivity(
   # Formulas from Sauter PoP 1999.
 
   # Effective trapped particle fraction
-  f_trap = formulas.calculate_f_trap(geo)
+  f_trap = formulas.calculate_f_trap(geo, sauter_ftrap_c1=sauter_ftrap_c1)
 
   # Spitzer conductivity
   NZ = 0.58 + 0.74 / (0.76 + Z_eff_face)

@@ -13,8 +13,10 @@
 # limitations under the License.
 """Pydantic model for the neoclassical package."""
 
+# pylint: disable=invalid-name
+
 import copy
-from typing import Any
+from typing import Annotated, Any
 
 import pydantic
 from torax._src import array_typing
@@ -24,6 +26,7 @@ from torax._src.neoclassical.bootstrap_current import redl as redl_current
 from torax._src.neoclassical.bootstrap_current import sauter as sauter_current
 from torax._src.neoclassical.bootstrap_current import zeros as bootstrap_current_zeros
 from torax._src.neoclassical.conductivity import sauter as sauter_conductivity
+from torax._src.neoclassical.formulas import formulas
 from torax._src.neoclassical.transport import angioni_sauter
 from torax._src.neoclassical.transport import zeros as transport_zeros
 from torax._src.torax_pydantic import torax_pydantic
@@ -44,6 +47,9 @@ class Neoclassical(torax_pydantic.BaseModelFrozen):
       transport_zeros.ZerosModelConfig | angioni_sauter.AngioniSauterModelConfig
   ) = pydantic.Field(discriminator="model_name")
   poloidal_velocity_multiplier: array_typing.FloatScalar = 1.0
+  sauter_ftrap_C1: Annotated[
+      pydantic.PositiveFloat, torax_pydantic.JAX_STATIC
+  ] = formulas.DEFAULT_SAUTER_FTRAP_C1
 
   @pydantic.model_validator(mode="before")
   @classmethod
@@ -72,7 +78,11 @@ class Neoclassical(torax_pydantic.BaseModelFrozen):
 
   def build_models(self) -> neoclassical_models.NeoclassicalModels:
     return neoclassical_models.NeoclassicalModels(
-        conductivity=self.conductivity.build_model(),
-        bootstrap_current=self.bootstrap_current.build_model(),
+        conductivity=self.conductivity.build_model(
+            sauter_ftrap_c1=self.sauter_ftrap_C1
+        ),
+        bootstrap_current=self.bootstrap_current.build_model(
+            sauter_ftrap_c1=self.sauter_ftrap_C1
+        ),
         transport=self.transport.build_model(),
     )

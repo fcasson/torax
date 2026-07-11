@@ -12,9 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """Zeros model for bootstrap current."""
+
 from typing import Annotated, Literal
 
 import jax.numpy as jnp
+from torax._src import array_typing
 from torax._src import state
 from torax._src.config import runtime_params as runtime_params_lib
 from torax._src.geometry import geometry as geometry_lib
@@ -53,5 +55,10 @@ class ZerosModelConfig(base.BootstrapCurrentModelConfig):
   def build_runtime_params(self) -> bootstrap_runtime_params.RuntimeParams:
     return bootstrap_runtime_params.RuntimeParams()
 
-  def build_model(self) -> ZerosModel:
+  def build_model(
+      self,
+      *,
+      sauter_ftrap_c1: array_typing.FloatScalar,
+  ) -> ZerosModel:
+    del sauter_ftrap_c1
     return ZerosModel()

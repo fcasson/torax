@@ -23,11 +23,17 @@ from torax._src.neoclassical.bootstrap_current import base as bootstrap_current_
 from torax._src.physics import collisions
 
 
-# pylint: disable=invalid-name
+# pylint: disable=invalid-name,too-many-positional-arguments
+
+
+DEFAULT_SAUTER_FTRAP_C1 = 0.67
+DEFAULT_SAUTER_FTRAP_C2 = 1.4
 
 
 def calculate_f_trap(
     geo: geometry_lib.Geometry,
+    sauter_ftrap_c1: array_typing.FloatScalar = DEFAULT_SAUTER_FTRAP_C1,
+    sauter_ftrap_c2: array_typing.FloatScalar = DEFAULT_SAUTER_FTRAP_C2,
 ) -> array_typing.FloatVectorFace:
   """Calculates the effective trapped particle fraction.
 
@@ -35,14 +41,16 @@ def calculate_f_trap(
 
   Args:
     geo: The magnetic geometry.
+    sauter_ftrap_c1: Sauter trapped-fraction coefficient C1.
+    sauter_ftrap_c2: Sauter trapped-fraction coefficient C2.
 
   Returns:
     The effective trapped particle fraction.
   """
 
   epsilon_effective = (
-      0.67
-      * (1.0 - 1.4 * jnp.abs(geo.delta_face) * geo.delta_face)
+      sauter_ftrap_c1
+      * (1.0 - sauter_ftrap_c2 * jnp.abs(geo.delta_face) * geo.delta_face)
       * geo.epsilon_face
   )
   aa = (1.0 - geo.epsilon_face) / (1.0 + geo.epsilon_face)
